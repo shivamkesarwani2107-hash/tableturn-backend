@@ -1,0 +1,12 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Core TableTurn entities will be added in the schema implementation step.
+// Tenant-owned records must be company scoped, and outlet operations must
+// enforce explicit OutletMembership authorization.
