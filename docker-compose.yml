@@ -1,0 +1,34 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: tableturn-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: tableturn
+      POSTGRES_PASSWORD: tableturn_dev
+      POSTGRES_DB: tableturn
+    ports:
+      - "5432:5432"
+    volumes:
+      - tableturn-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tableturn -d tableturn"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  redis:
+    image: redis:7-alpine
+    container_name: tableturn-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - tableturn-redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+volumes:
+  tableturn-postgres-data:
+  tableturn-redis-data:
