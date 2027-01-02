@@ -1,13 +1,14 @@
 {
   "name": "tableturn-backend",
   "version": "1.0.0",
-  "description": "",
+  "description": "TableTurn API for Sunset Shacks restaurant operations",
   "main": "index.js",
   "scripts": {
-  "dev": "tsx watch backend/server.ts",
-  "start": "tsx backend/server.ts",
-  "build": "tsc"
-},
+    "dev": "tsx watch backend/server.ts",
+    "start": "node dist/backend/server.js",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
   "keywords": [],
   "author": "",
   "license": "ISC",
@@ -37,10 +38,14 @@
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/morgan": "^1.9.10",
-    "@types/node": "^26.6.12",
+    "@types/node": "^22.19.0",
     "@types/pg": "^8.23.1",
     "nodemon": "^3.1.14",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2"
+  },
+  "private": true,
+  "engines": {
+    "node": "22.x"
   }
 }
