@@ -1,0 +1,194 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum PlaceType { TABLE SUNBED }
+enum TabStatus { OPEN PARTIALLY_PAID SETTLED }
+enum OrderStatus { NEW ACCEPTED PREPARING READY SERVED CANCELLED }
+enum TicketStatus { NEW PREPARING READY VOIDED }
+enum PaymentMethod { CASH CARD UPI }
+enum UserRole { ADMIN MANAGER CAPTAIN CASHIER STATION VIEWER }
+enum StationType { BAR KITCHEN TANDOOR PIZZA BEACH }
+
+model Company {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  slug      String   @unique
+  outlets   Outlet[]
+  users     User[]
+  createdAt DateTime @default(now())
+}
+
+model Outlet {
+  id        String   @id @default(uuid()) @db.Uuid
+  companyId String   @db.Uuid
+  name      String
+  slug      String
+  timezone  String   @default("Asia/Kolkata")
+  company   Company  @relation(fields: [companyId], references: [id])
+  places    ServicePlace[]
+  menu      OutletMenuItem[]
+  tabs      Tab[]
+  orders    Order[]
+  tickets   KitchenTicket[]
+  @@unique([companyId, slug])
+  @@index([companyId])
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  companyId    String   @db.Uuid
+  email        String
+  name         String
+  passwordHash String
+  active       Boolean  @default(true)
+  company      Company  @relation(fields: [companyId], references: [id])
+  memberships  Membership[]
+  createdAt    DateTime @default(now())
+  @@unique([companyId, email])
+  @@index([companyId, active])
+}
+
+model Membership {
+  id       String   @id @default(uuid()) @db.Uuid
+  userId   String   @db.Uuid
+  outletId String   @db.Uuid
+  role     UserRole
+  station  StationType?
+  active   Boolean  @default(true)
+  user     User     @relation(fields: [userId], references: [id])
+  outlet   Outlet   @relation(fields: [outletId], references: [id])
+  @@unique([userId, outletId, role, station])
+  @@index([outletId, active])
+}
+
+model ServicePlace {
+  id       String    @id @default(uuid()) @db.Uuid
+  outletId String    @db.Uuid
+  type     PlaceType
+  label    String
+  active   Boolean   @default(true)
+  outlet   Outlet    @relation(fields: [outletId], references: [id])
+  tabs     Tab[]
+  @@unique([outletId, type, label])
+  @@index([outletId, active])
+}
+
+model MenuItem {
+  id          String   @id @default(uuid()) @db.Uuid
+  companyId   String   @db.Uuid
+  code        String
+  name        String
+  section     String
+  station     StationType
+  active      Boolean  @default(true)
+  company     Company  @relation(fields: [companyId], references: [id])
+  outlets     OutletMenuItem[]
+  lines       OrderLine[]
+  @@unique([companyId, code])
+  @@index([companyId, active])
+}
+
+model OutletMenuItem {
+  id             String   @id @default(uuid()) @db.Uuid
+  outletId       String   @db.Uuid
+  menuItemId     String   @db.Uuid
+  pricePaise     Int
+  happyHourPaise Int?
+  gstRateBps     Int?
+  available      Boolean  @default(true)
+  outlet         Outlet   @relation(fields: [outletId], references: [id])
+  menuItem       MenuItem @relation(fields: [menuItemId], references: [id])
+  @@unique([outletId, menuItemId])
+  @@index([outletId, available])
+}
+
+model Tab {
+  id          String      @id @default(uuid()) @db.Uuid
+  companyId   String      @db.Uuid
+  outletId    String      @db.Uuid
+  placeId     String      @db.Uuid
+  openedById  String      @db.Uuid
+  status      TabStatus   @default(OPEN)
+  openedAt    DateTime    @default(now())
+  closedAt    DateTime?
+  outlet      Outlet      @relation(fields: [outletId], references: [id])
+  place       ServicePlace @relation(fields: [placeId], references: [id])
+  orders      Order[]
+  payments    Payment[]
+  @@index([companyId, outletId, status])
+  @@index([placeId, status])
+}
+
+model Order {
+  id          String      @id @default(uuid()) @db.Uuid
+  companyId   String      @db.Uuid
+  outletId    String      @db.Uuid
+  tabId       String?     @db.Uuid
+  placedById  String      @db.Uuid
+  source      String      @default("CAPTAIN")
+  status      OrderStatus @default(NEW)
+  subtotalPaise Int
+  gstPaise    Int
+  totalPaise  Int
+  idempotencyKey String
+  createdAt   DateTime    @default(now())
+  outlet      Outlet      @relation(fields: [outletId], references: [id])
+  tab         Tab?        @relation(fields: [tabId], references: [id])
+  lines       OrderLine[]
+  tickets     KitchenTicket[]
+  @@unique([companyId, idempotencyKey])
+  @@index([companyId, outletId, createdAt])
+}
+
+model OrderLine {
+  id             String   @id @default(uuid()) @db.Uuid
+  orderId        String   @db.Uuid
+  menuItemId     String   @db.Uuid
+  quantity       Int
+  unitPricePaise Int
+  hhApplied      Boolean  @default(false)
+  gstRateBps     Int
+  gstPaise       Int
+  lineTotalPaise Int
+  orderedAt      DateTime @default(now())
+  voidedAt       DateTime?
+  voidReason     String?
+  order          Order    @relation(fields: [orderId], references: [id])
+  menuItem       MenuItem @relation(fields: [menuItemId], references: [id])
+  @@index([orderId])
+}
+
+model KitchenTicket {
+  id        String       @id @default(uuid()) @db.Uuid
+  companyId String       @db.Uuid
+  outletId  String       @db.Uuid
+  orderId   String       @db.Uuid
+  station   StationType
+  status    TicketStatus @default(NEW)
+  sequence  Int          @default(autoincrement())
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+  outlet    Outlet       @relation(fields: [outletId], references: [id])
+  order     Order        @relation(fields: [orderId], references: [id])
+  @@index([companyId, outletId, station, status, sequence])
+}
+
+model Payment {
+  id          String        @id @default(uuid()) @db.Uuid
+  companyId   String        @db.Uuid
+  outletId    String        @db.Uuid
+  tabId       String        @db.Uuid
+  amountPaise Int
+  method      PaymentMethod
+  receivedById String       @db.Uuid
+  idempotencyKey String
+  createdAt   DateTime      @default(now())
+  tab         Tab           @relation(fields: [tabId], references: [id])
+  @@unique([companyId, idempotencyKey])
+  @@index([companyId, outletId, createdAt])
+}
