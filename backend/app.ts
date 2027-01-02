@@ -87,6 +87,7 @@ app.post("/api/v1/orders", requireAuth, requireOutlet, async (req, res) => {
       }
       const menu = await tx.outletMenuItem.findMany({ where: { outletId: req.outletId, available: true, menuItemId: { in: input.data.items.map(i => i.menuItemId) }, menuItem: { companyId: req.auth!.companyId, active: true } }, include: { menuItem: true } });
       if (menu.length !== new Set(input.data.items.map(i => i.menuItemId)).size) throw new Error("ITEM_UNAVAILABLE");
+      if (menu.some(row => row.gstRateBps === null)) throw new Error("GST_NOT_CONFIGURED");
       const local = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
       const [hour] = local.split(":").map(Number); const happy = hour >= 16 && hour < 19;
       let subtotal = 0, tax = 0;
@@ -106,7 +107,7 @@ app.post("/api/v1/orders", requireAuth, requireOutlet, async (req, res) => {
     res.status(201).json({ success: true, data: order });
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
-    res.status(message === "TAB_NOT_FOUND" || message === "ITEM_UNAVAILABLE" ? 409 : 500).json({ success: false, error: { code: message || "ORDER_FAILED", message: message === "ITEM_UNAVAILABLE" ? "One or more items are unavailable at this outlet." : message === "TAB_NOT_FOUND" ? "Open tab not found." : "Order could not be saved." } });
+    res.status(message === "TAB_NOT_FOUND" || message === "ITEM_UNAVAILABLE" || message === "GST_NOT_CONFIGURED" ? 409 : 500).json({ success: false, error: { code: message || "ORDER_FAILED", message: message === "ITEM_UNAVAILABLE" ? "One or more items are unavailable at this outlet." : message === "TAB_NOT_FOUND" ? "Open tab not found." : message === "GST_NOT_CONFIGURED" ? "GST rate for one or more menu items is awaiting client confirmation; order blocked." : "Order could not be saved." } });
   }
 });
 app.get("/api/v1/orders/:id", requireAuth, async (req, res) => {
