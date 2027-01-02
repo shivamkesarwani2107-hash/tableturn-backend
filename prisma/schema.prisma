@@ -6,13 +6,13 @@ datasource db {
   provider = "postgresql"
 }
 
-enum PlaceType { TABLE SUNBED }
-enum TabStatus { OPEN PARTIALLY_PAID SETTLED }
-enum OrderStatus { NEW ACCEPTED PREPARING READY SERVED CANCELLED }
-enum TicketStatus { NEW PREPARING READY VOIDED }
-enum PaymentMethod { CASH CARD UPI }
-enum UserRole { ADMIN MANAGER CAPTAIN CASHIER STATION VIEWER }
-enum StationType { BAR KITCHEN TANDOOR PIZZA BEACH }
+enum PlaceType {\n  TABLE\n  SUNBED\n}
+enum TabStatus {\n  OPEN\n  PARTIALLY_PAID\n  SETTLED\n}
+enum OrderStatus {\n  NEW\n  ACCEPTED\n  PREPARING\n  READY\n  SERVED\n  CANCELLED\n}
+enum TicketStatus {\n  NEW\n  PREPARING\n  READY\n  VOIDED\n}
+enum PaymentMethod {\n  CASH\n  CARD\n  UPI\n}
+enum UserRole {\n  ADMIN\n  MANAGER\n  CAPTAIN\n  CASHIER\n  STATION\n  VIEWER\n}
+enum StationType {\n  BAR\n  KITCHEN\n  TANDOOR\n  PIZZA\n  BEACH\n}
 
 model Company {
   id        String   @id @default(uuid()) @db.Uuid
