@@ -49,6 +49,30 @@ app.get("/api/v1/outlets/:outletId/menu", requireAuth, requireOutlet, async (req
   res.json({ success: true, data: rows.map(row => ({ id: row.menuItem.id, code: row.menuItem.code, name: row.menuItem.name, section: row.menuItem.section, station: row.menuItem.station, pricePaise: happy && row.menuItem.station === "BAR" && row.happyHourPaise !== null ? row.happyHourPaise : row.pricePaise, happyHourApplied: Boolean(happy && row.menuItem.station === "BAR" && row.happyHourPaise !== null), gstRateBps: row.gstRateBps })) });
 });
 
+const openTabInput = z.object({ outletId: z.string().uuid(), placeId: z.string().uuid() });
+app.post("/api/v1/tabs/open-or-resume", requireAuth, requireOutlet, async (req, res) => {
+  const input = openTabInput.safeParse({ ...req.body, outletId: req.outletId });
+  if (!input.success) return res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Valid outletId and placeId are required." } });
+  const place = await prisma.servicePlace.findFirst({ where: { id: input.data.placeId, outletId: req.outletId, active: true, outlet: { companyId: req.auth!.companyId } } });
+  if (!place) return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Place not found." } });
+  const existing = await prisma.tab.findFirst({ where: { companyId: req.auth!.companyId, outletId: req.outletId, placeId: place.id, status: { in: ["OPEN", "PARTIALLY_PAID"] } }, include: { place: true } });
+  if (existing) return res.json({ success: true, data: existing });
+  try {
+    const tab = await prisma.tab.create({ data: { companyId: req.auth!.companyId, outletId: req.outletId!, placeId: place.id, openedById: req.auth!.userId }, include: { place: true } });
+    return res.status(201).json({ success: true, data: tab });
+  } catch (error) {
+    // The partial unique index in seed.ts arbitrates simultaneous opens.
+    const raced = await prisma.tab.findFirst({ where: { companyId: req.auth!.companyId, outletId: req.outletId, placeId: place.id, status: { in: ["OPEN", "PARTIALLY_PAID"] } }, include: { place: true } });
+    if (raced) return res.json({ success: true, data: raced });
+    throw error;
+  }
+});
+app.get("/api/v1/tabs/:id", requireAuth, async (req, res) => {
+  const tab = await prisma.tab.findFirst({ where: { id: req.params.id, companyId: req.auth!.companyId }, include: { place: true, orders: { include: { lines: { include: { menuItem: true } }, tickets: true } }, payments: true } });
+  if (!tab) return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Tab not found." } });
+  res.json({ success: true, data: tab });
+});
+
 const orderInput = z.object({ outletId: z.string().uuid(), tabId: z.string().uuid().optional(), source: z.enum(["COUNTER","CAPTAIN","TABLE_QR","ORDER_DESK"]).default("CAPTAIN"), idempotencyKey: z.string().min(8), items: z.array(z.object({ menuItemId: z.string().uuid(), quantity: z.number().int().min(1).max(99) })).min(1) });
 app.post("/api/v1/orders", requireAuth, requireOutlet, async (req, res) => {
   const input = orderInput.safeParse({ ...req.body, outletId: req.outletId });
