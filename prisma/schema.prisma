@@ -198,6 +198,7 @@ model OrderLine {
   voidReason     String?
   order          Order    @relation(fields: [orderId], references: [id])
   menuItem       MenuItem @relation(fields: [menuItemId], references: [id])
+  kitchenTicketLine KitchenTicketLine?
   @@index([orderId])
 }
 
@@ -213,7 +214,19 @@ model KitchenTicket {
   updatedAt DateTime     @updatedAt
   outlet    Outlet       @relation(fields: [outletId], references: [id])
   order     Order        @relation(fields: [orderId], references: [id])
+  lines     KitchenTicketLine[]
+  @@unique([orderId, station])
   @@index([companyId, outletId, station, status, sequence])
+}
+
+model KitchenTicketLine {
+  id          String     @id @default(uuid()) @db.Uuid
+  ticketId    String     @db.Uuid
+  orderLineId String     @unique @db.Uuid
+  ticket      KitchenTicket @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+  orderLine   OrderLine  @relation(fields: [orderLineId], references: [id], onDelete: Restrict)
+  createdAt   DateTime   @default(now())
+  @@index([ticketId])
 }
 
 model Payment {
