@@ -110,6 +110,46 @@ app.post("/api/v1/orders", requireAuth, requireOutlet, async (req, res) => {
     res.status(message === "TAB_NOT_FOUND" || message === "ITEM_UNAVAILABLE" || message === "GST_NOT_CONFIGURED" ? 409 : 500).json({ success: false, error: { code: message || "ORDER_FAILED", message: message === "ITEM_UNAVAILABLE" ? "One or more items are unavailable at this outlet." : message === "TAB_NOT_FOUND" ? "Open tab not found." : message === "GST_NOT_CONFIGURED" ? "GST rate for one or more menu items is awaiting client confirmation; order blocked." : "Order could not be saved." } });
   }
 });
+app.post("/api/v1/orders/:id/status", requireAuth, async (req, res) => {
+  const parsed = z.object({ status: z.enum(["ACCEPTED","PREPARING","READY","SERVED","CANCELLED"]) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "A valid next status is required." } });
+  const current = await prisma.order.findFirst({ where: { id: req.params.id, companyId: req.auth!.companyId } });
+  if (!current) return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Order not found." } });
+  const allowed: Record<string, string[]> = { NEW: ["ACCEPTED","CANCELLED"], ACCEPTED: ["PREPARING","CANCELLED"], PREPARING: ["READY"], READY: ["SERVED"], SERVED: [], CANCELLED: [] };
+  if (!allowed[current.status].includes(parsed.data.status)) return res.status(409).json({ success: false, error: { code: "ILLEGAL_TRANSITION", message: `Cannot move order from ${current.status} to ${parsed.data.status}.` } });
+  const changed = await prisma.order.updateMany({ where: { id: current.id, companyId: req.auth!.companyId, status: current.status }, data: { status: parsed.data.status } });
+  if (!changed.count) return res.status(409).json({ success: false, error: { code: "STALE_STATUS", message: "Order changed concurrently. Refresh and retry." } });
+  const updated = await prisma.order.findUnique({ where: { id: current.id }, include: { lines: true, tickets: true } });
+  res.json({ success: true, data: updated });
+});
+
+const paymentInput = z.object({ amountPaise: z.number().int().positive(), method: z.enum(["CASH","CARD","UPI"]), idempotencyKey: z.string().min(8) });
+app.post("/api/v1/tabs/:id/payments", requireAuth, async (req, res) => {
+  const parsed = paymentInput.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "A positive amount, tender method and idempotency key are required." } });
+  const tab = await prisma.tab.findFirst({ where: { id: req.params.id, companyId: req.auth!.companyId, status: { in: ["OPEN","PARTIALLY_PAID"] } } });
+  if (!tab) return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Open tab not found." } });
+  try {
+    const result = await prisma.$transaction(async tx => {
+      const existing = await tx.payment.findFirst({ where: { companyId: req.auth!.companyId, idempotencyKey: parsed.data.idempotencyKey } });
+      if (existing) return { payment: existing, replay: true };
+      const orders = await tx.order.aggregate({ where: { tabId: tab.id, companyId: req.auth!.companyId }, _sum: { totalPaise: true } });
+      const payments = await tx.payment.aggregate({ where: { tabId: tab.id, companyId: req.auth!.companyId }, _sum: { amountPaise: true } });
+      const due = (orders._sum.totalPaise ?? 0) - (payments._sum.amountPaise ?? 0);
+      if (parsed.data.amountPaise > due) throw new Error("PAYMENT_EXCEEDS_BALANCE");
+      const payment = await tx.payment.create({ data: { companyId: req.auth!.companyId, outletId: tab.outletId, tabId: tab.id, amountPaise: parsed.data.amountPaise, method: parsed.data.method, receivedById: req.auth!.userId, idempotencyKey: parsed.data.idempotencyKey } });
+      const paid = (payments._sum.amountPaise ?? 0) + parsed.data.amountPaise;
+      if (paid === (orders._sum.totalPaise ?? 0)) await tx.tab.update({ where: { id: tab.id }, data: { status: "SETTLED", closedAt: new Date() } });
+      else await tx.tab.update({ where: { id: tab.id }, data: { status: "PARTIALLY_PAID" } });
+      return { payment, replay: false };
+    }, { isolationLevel: "Serializable" });
+    res.status(result.replay ? 200 : 201).json({ success: true, data: result.payment });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    res.status(message === "PAYMENT_EXCEEDS_BALANCE" ? 409 : 500).json({ success: false, error: { code: message || "PAYMENT_FAILED", message: message === "PAYMENT_EXCEEDS_BALANCE" ? "Payment cannot exceed the outstanding tab balance." : "Payment could not be recorded." } });
+  }
+});
+
 app.get("/api/v1/orders/:id", requireAuth, async (req, res) => {
   const order = await prisma.order.findFirst({ where: { id: req.params.id, companyId: req.auth!.companyId }, include: { lines: true, tickets: true } });
   if (!order) return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Order not found." } });
