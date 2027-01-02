@@ -12,13 +12,13 @@
 | Q-02 | §15 Open point 2 | When a guest makes a part payment, should the tab remain open with the unpaid balance? Please confirm settlement and receipt behaviour. | Marissa Fernandes | Payment and tab state |
 | Q-03 | §15 Open point 3 | Confirm GST rates and tax treatment for Food, Bar and Beach rentals. BRD says menu prices exclude GST, but does not provide confirmed rates. | Joaquim Fernandes | Server totals, bill and day close |
 | Q-04 | §15 Open point 4 | Can foreign guests pay in a currency other than INR? If yes, which currencies, conversion source/time and rounding rule should apply? | Marissa Fernandes | Payment model and receipt |
-| Q-05 | §8 existing data | Please provide the final `SUNSET_MENU_SEASON_26-27.xlsx` (MENU 128 rows, STAFF 74 rows, including Steve's note). | Marissa / client | Menu/staff import and acceptance |
+| Q-05 | §8 existing data | The final workbook has now been supplied and inspected. Please approve the row-level correction policy for six blank base prices, 28 `HH` markers without numeric prices, unresolved GST cells, and the five exact duplicate code pairs. | Marissa / client | Menu/staff import and acceptance |
 | Q-06 | §9 printed documents | Please provide the complete kitchen/cashier slip formats if separate from the supplied tab-bill sample. | Marissa Fernandes | Print templates |
 | Q-07 | Annexure A.4 | The team currently has two GitHub repositories (frontend and backend), while the BRD requires one repository and reviewed PRs. Please confirm the team-approved monorepo location/migration plan. | Team Lead / LogicVeda | Repository/review workflow |
 
 ## Decision log
 
-No written client answers have been supplied to this repository yet.
+No written client answers have been supplied to this repository yet. The source workbook is now available to the team; the unresolved workbook corrections are listed in Q-05 and must be approved before affected rows are activated.
 
 | Date | ID | Client answer (verbatim or faithful summary) | Implemented in | Approved by |
 |---|---|---|---|---|
@@ -41,7 +41,7 @@ No written client answers have been supplied to this repository yet.
 - Target load: Baga sunset rush about four orders/minute; no more than 60 staff signed in simultaneously.
 - Menu import acceptance: repeat import yields same result and row report accounts for exactly 128 menu rows and 74 staff rows.
 
-## Acceptance checklist
+## Workbook audit (source supplied 2 January 2027)\n\n- MENU: 128 data rows, 8 columns. Five repeated codes (SS033, SS079, SS097, SS109, SS122); each repeated pair is an exact duplicate. Six base prices are blank. 28 Happy Hour cells contain `HH` without a numeric value. GST cells include 5%, 18%, 18, GST and blank.\n- STAFF: 74 data rows, 5 columns. 21 TYPE cells are blank. Staff records contain no names, email addresses or passwords, so login accounts cannot be provisioned from this sheet alone.\n- Read me: Baga and Calangute food/bar prices are ₹40 higher; workbook rows already contain outlet-specific prices, so do not add ₹40 again. Beach GST note says to check with Marissa and is not approval.\n\n## Acceptance checklist
 
 - [ ] Cross-company record access returns not found.
 - [ ] 6:59 pm eligible bar item receives its stored HH price; 7:00 pm does not.
