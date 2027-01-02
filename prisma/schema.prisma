@@ -20,6 +20,7 @@ model Company {
   slug      String   @unique
   outlets   Outlet[]
   users     User[]
+  menuItems MenuItem[]
   createdAt DateTime @default(now())
 }
 
@@ -31,6 +32,7 @@ model Outlet {
   timezone  String   @default("Asia/Kolkata")
   company   Company  @relation(fields: [companyId], references: [id])
   places    ServicePlace[]
+  memberships Membership[]
   menu      OutletMenuItem[]
   tabs      Tab[]
   orders    Order[]
