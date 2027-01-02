@@ -30,7 +30,7 @@ For production, run `npm install`, `npm run db:generate`, `npm run db:push`, `np
 - `GET /api/v1/kitchen/tickets?station=BAR` — persisted station queue.
 - `POST /api/v1/kitchen/tickets/:id/ready` — guarded ticket transition.
 
-All money is stored in integer paise. Missing GST is currently represented as 0 in the order calculation and MUST be blocked/confirmed before live use; the BRD has GST as an open point. The menu import source rows must not be activated until ambiguous prices, HH rows and GST values have an approved correction mapping.
+All money is stored in integer paise. Orders are blocked when GST is missing because the BRD leaves the food/bar/beach GST rates open for client confirmation. The menu import source rows must not be activated until ambiguous prices, HH rows and GST values have an approved correction mapping.
 
 ## Client data facts and unresolved rows
 
