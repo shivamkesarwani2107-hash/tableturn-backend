@@ -101,7 +101,18 @@ app.post("/api/v1/orders", requireAuth, requireOutlet, async (req, res) => {
         return { menuItemId: item.menuItemId, quantity: item.quantity, unitPricePaise: unit, hhApplied, gstRateBps: row.gstRateBps ?? 0, gstPaise: lineTax, lineTotalPaise: base + lineTax };
       });
       const created = await tx.order.create({ data: { companyId: req.auth!.companyId, outletId: req.outletId!, tabId: input.data.tabId, placedById: req.auth!.userId, source: input.data.source, subtotalPaise: subtotal, gstPaise: tax, totalPaise: subtotal + tax, idempotencyKey: input.data.idempotencyKey, lines: { create: lines } }, include: { lines: true } });
-      for (const station of [...new Set(menu.map(m => m.menuItem.station))]) await tx.kitchenTicket.create({ data: { companyId: req.auth!.companyId, outletId: req.outletId!, orderId: created.id, station } });
+      for (const station of [...new Set(menu.map(m => m.menuItem.station))]) {
+        const stationLines = created.lines.filter(line => menu.find(row => row.menuItemId === line.menuItemId)?.menuItem.station === station);
+        await tx.kitchenTicket.create({
+          data: {
+            companyId: req.auth!.companyId,
+            outletId: req.outletId!,
+            orderId: created.id,
+            station,
+            lines: { create: stationLines.map(line => ({ orderLineId: line.id })) },
+          },
+        });
+      }
       return created;
     });
     res.status(201).json({ success: true, data: order });
@@ -158,7 +169,7 @@ app.get("/api/v1/orders/:id", requireAuth, async (req, res) => {
 app.get("/api/v1/kitchen/tickets", requireAuth, requireOutlet, async (req, res) => {
   const station = z.enum(["BAR","KITCHEN","TANDOOR","PIZZA","BEACH"]).safeParse(req.query.station);
   if (!station.success) return res.status(400).json({ success: false, error: { code: "INVALID_STATION", message: "Valid station is required." } });
-  const tickets = await prisma.kitchenTicket.findMany({ where: { companyId: req.auth!.companyId, outletId: req.outletId, station: station.data, status: { in: ["NEW","PREPARING"] } }, include: { order: { include: { lines: { include: { menuItem: true } }, tab: { include: { place: true } } } } }, orderBy: { sequence: "asc" } });
+  const tickets = await prisma.kitchenTicket.findMany({ where: { companyId: req.auth!.companyId, outletId: req.outletId, station: station.data, status: { in: ["NEW","PREPARING"] } }, include: { lines: { include: { orderLine: { include: { menuItem: true } } } }, order: { include: { tab: { include: { place: true } } } } }, orderBy: { sequence: "asc" } });
   res.json({ success: true, data: tickets });
 });
 app.post("/api/v1/kitchen/tickets/:id/ready", requireAuth, async (req, res) => {
